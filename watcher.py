@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UGC Job Watcher
+"""UGC Job Watcher (Groq version)
 
 Daily pipeline: discover -> verify -> score -> save -> report.
 Writes JSON files that docs/index.html (the dashboard) reads.
@@ -33,11 +33,13 @@ DATA_DIR = Path(os.environ.get("UGC_DATA_DIR", ROOT / "docs" / "data"))
 OPP_FILE = DATA_DIR / "opportunities.json"
 REPORT_FILE = DATA_DIR / "reports.json"
 MANUAL_FILE = Path(os.environ.get("UGC_MANUAL_FILE", ROOT / "manual_links.txt"))
-MODEL = os.environ.get("UGC_MODEL", CFG["model"])
 TZ = ZoneInfo(CFG.get("timezone", "Asia/Manila"))
 UA = "Mozilla/5.0 (compatible; UGCJobWatcher/1.0; personal job research)"
-WEB_SEARCH = {"type": "web_search_20250305", "name": "web_search",
-              "max_uses": CFG.get("searches_per_query", 5)}
+
+# Groq settings
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+MODEL = os.environ.get("UGC_MODEL", "llama-3.3-70b-versatile")            # verification
+SEARCH_MODEL = os.environ.get("UGC_SEARCH_MODEL", "groq/compound")        # discovery (has built-in web search)
 
 CATEGORIES = {
     "A": "Paid UGC Project", "B": "Monthly Content Contract", "C": "Freelance UGC Job",
@@ -183,7 +185,7 @@ def is_apply_link(link: tuple[str, str]) -> bool:
     return any(h in blob for h in APPLY_HINTS)
 
 
-# ----------------------------------------------------------------------------- Claude
+# ----------------------------------------------------------------------------- Groq
 def extract_json(text: str, want):
     dec = json.JSONDecoder()
     for i, ch in enumerate(text):
@@ -197,39 +199,54 @@ def extract_json(text: str, want):
     return None
 
 
-def claude_json(client, system: str, user: str, want, tools=None, max_tokens=4000):
-    """Call Claude, return (parsed_json_or_None, set_of_normalized_urls_seen_in_search)."""
-    messages = [{"role": "user", "content": user}]
-    texts, seen = [], set()
-    for attempt in range(3):
+def _collect_urls(obj, seen: set) -> None:
+    """Walk the 'executed_tools' part of a Groq compound response and collect every URL it found."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == "url" and isinstance(v, str) and v.startswith("http"):
+                seen.add(normalize_url(v))
+            else:
+                _collect_urls(v, seen)
+    elif isinstance(obj, list):
+        for x in obj:
+            _collect_urls(x, seen)
+
+
+def llm_json(system: str, user: str, want, search=False, max_tokens=4000):
+    """Call Groq, return (parsed_json_or_None, set_of_normalized_urls_seen_in_search)."""
+    key = os.environ["GROQ_API_KEY"]
+    model = SEARCH_MODEL if search else MODEL
+    seen: set = set()
+    for attempt in range(4):
         try:
-            for _ in range(6):  # handle pause_turn continuations
-                kwargs = dict(model=MODEL, max_tokens=max_tokens, system=system, messages=messages)
-                if tools:
-                    kwargs["tools"] = tools
-                resp = client.messages.create(**kwargs)
-                for b in resp.content:
-                    if b.type == "text":
-                        texts.append(b.text)
-                    elif b.type == "web_search_tool_result" and isinstance(b.content, list):
-                        for r in b.content:
-                            u = getattr(r, "url", None)
-                            if u:
-                                seen.add(normalize_url(u))
-                if resp.stop_reason == "pause_turn":
-                    messages = messages + [{"role": "assistant", "content": resp.content}]
-                    continue
-                break
-            return extract_json("\n".join(texts), want), seen
-        except Exception as e:  # network / rate limit
-            log(f"  ! Claude call failed ({type(e).__name__}); retry {attempt + 1}/3")
-            time.sleep(5 * (attempt + 1))
+            r = requests.post(
+                GROQ_URL,
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"model": model, "temperature": 0.1, "max_tokens": max_tokens,
+                      "messages": [{"role": "system", "content": system},
+                                   {"role": "user", "content": user}]},
+                timeout=180,
+            )
+            if r.status_code == 429 or r.status_code >= 500:
+                wait = float(r.headers.get("retry-after", 0) or 0) or 15 * (attempt + 1)
+                log(f"  ! Groq busy/rate-limited ({r.status_code}); waiting {int(wait)}s")
+                time.sleep(min(wait, 90))
+                continue
+            r.raise_for_status()
+            msg = r.json()["choices"][0]["message"]
+            if search:
+                _collect_urls(msg.get("executed_tools") or [], seen)
+            time.sleep(2)  # be gentle with free-tier limits
+            return extract_json(msg.get("content") or "", want), seen
+        except Exception as e:
+            log(f"  ! Groq call failed ({type(e).__name__}); retry {attempt + 1}/4")
+            time.sleep(8 * (attempt + 1))
     return None, seen
 
 
 SYSTEM_DISCOVERY = """You are a research agent that finds REAL, currently open opportunities for UGC creators and e-commerce content creators.
 Rules:
-- Use the web_search tool. Only return items whose exact URL you actually saw in search results.
+- Use web search. Only return items whose exact URL you actually saw in search results.
 - Never invent companies, URLs, pay, or dates.
 - Prefer the ORIGINAL posting (job page, creator-application page, public hiring post) over aggregators and listicles.
 - Skip generic articles, courses, 'how to become a UGC creator' guides, and pages that are not hiring.
@@ -253,14 +270,14 @@ relevance_reason (string, 1-2 sentences),
 scores (object, each 0-10: payment, relevance, international, remote, credibility, project_quality, ease, tool_feasibility)."""
 
 
-def discover(client) -> list[dict]:
+def discover() -> list[dict]:
     today = datetime.now(TZ).date().isoformat()
     cands: dict[str, dict] = {}
     for q in CFG["queries"]:
         log(f"Searching: {q}")
         user = (f"Today is {today}. Find up to {CFG['max_candidates_per_query']} genuine, recent "
                 f"(ideally posted in the last 30 days) opportunities for: {q}. Return the JSON array only.")
-        data, seen = claude_json(client, SYSTEM_DISCOVERY, user, list, tools=[WEB_SEARCH])
+        data, seen = llm_json(SYSTEM_DISCOVERY, user, list, search=True)
         kept = 0
         for item in data or []:
             url = item.get("url")
@@ -333,7 +350,7 @@ def set_status(rec: dict, status: str, today: str, why: str | None = None) -> bo
     return changed
 
 
-def verify(client, cand: dict, today: str) -> dict | None:
+def verify(cand: dict, today: str) -> dict | None:
     """Return a record, or None if the lead is not a genuine content-creation opportunity."""
     url = cand["url"]
     log(f"Verifying: {url}")
@@ -367,9 +384,9 @@ def verify(client, cand: dict, today: str) -> dict | None:
         "today": today, "creator_profile": CFG["creator_profile"], "original_url": url,
         "search_title": cand.get("title"), "search_company": cand.get("company"),
         "search_snippet": cand.get("snippet"), "page_http_status": page["status"],
-        "page_text_excerpt": evidence[:7000], "candidate_links": cand_links,
+        "page_text_excerpt": evidence[:6000], "candidate_links": cand_links,
     }, ensure_ascii=False)
-    a, _ = claude_json(client, SYSTEM_VERIFY, user, dict, max_tokens=1800)
+    a, _ = llm_json(SYSTEM_VERIFY, user, dict, max_tokens=1800)
     if not a:
         log("  ! no analysis returned; skipping (will retry on a later run)")
         raise RuntimeError("analysis failed")
@@ -497,7 +514,7 @@ def build_report(db: dict, today: str, new_ids: list[str], dups: int, changed_to
     return report
 
 
-def run(client, args) -> dict:
+def run(args) -> dict:
     today = datetime.now(TZ).date().isoformat()
     today_d = date.fromisoformat(today)
     db = load_db()
@@ -505,7 +522,7 @@ def run(client, args) -> dict:
 
     cands = []
     if not args.no_discovery:
-        cands += discover(client)
+        cands += discover()
     cands += read_manual() + read_feeds()
 
     new_ids, dups, verified_n, seen = [], 0, 0, set()
@@ -525,7 +542,7 @@ def run(client, args) -> dict:
             break
         verified_n += 1
         try:
-            rec = verify(client, c, today)
+            rec = verify(c, today)
         except RuntimeError:
             continue
         if rec is None:
@@ -575,11 +592,10 @@ def main() -> int:
     ap.add_argument("--max-verify", type=int, default=CFG["max_verifications_per_run"])
     ap.add_argument("--max-rechecks", type=int, default=CFG["max_rechecks_per_run"])
     args = ap.parse_args()
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        log("ANTHROPIC_API_KEY is not set.")
+    if not os.environ.get("GROQ_API_KEY"):
+        log("GROQ_API_KEY is not set.")
         return 1
-    import anthropic
-    run(anthropic.Anthropic(), args)
+    run(args)
     return 0
 
 

@@ -1,0 +1,5 @@
+# Dito mo i-paste ang mga link na nakita mo mismo (LinkedIn, Facebook, TikTok, atbp.).
+# Isang linya = isang lead. Format:
+#   https://link-ng-post
+#   https://link-ng-post | (optional) i-paste dito ang text ng post para ma-verify ng system
+# Ang mga linyang nagsisimula sa # ay hindi binabasa.

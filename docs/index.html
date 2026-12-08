@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>UGC Job Watcher</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--card:#181b22;--text:#e8eaee;--muted:#98a2b3;--line:#2a2f3a;--accent:#818cf8;
+--ok:#4ade80;--okbg:#14301f;--rev:#facc15;--revbg:#33290d;--exp:#98a2b3;--expbg:#242933;--sus:#f87171;--susbg:#3a1616}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1050px;margin:0 auto;padding:20px 16px 60px}
+h1{margin:0;font-size:24px}h2{font-size:17px;margin:28px 0 10px}
+.sub{color:var(--muted);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+select,input[type=search]{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.1}.stat span{color:var(--muted);font-size:12.5px}
+.note{background:var(--revbg);color:var(--rev);border-radius:10px;padding:10px 14px;margin-top:10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h3{margin:0 0 8px;font-size:14px}
+.mini{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.mini:first-of-type{border-top:0}.mini a{color:var(--text);text-decoration:none;flex:1}.mini a:hover{color:var(--accent)}
+.mini em{font-style:normal;color:var(--muted);font-size:12.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.filters label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.top{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.title{font-weight:650;font-size:16px;margin:0}
+.co{color:var(--muted);font-size:13.5px}
+.badge{display:inline-block;font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:99px;margin-right:4px}
+.VERIFIED{background:var(--okbg);color:var(--ok)}.NEEDS-REVIEW{background:var(--revbg);color:var(--rev)}
+.EXPIRED{background:var(--expbg);color:var(--exp)}.SUSPICIOUS{background:var(--susbg);color:var(--sus)}
+.tag{background:var(--expbg);color:var(--muted)}
+.score{min-width:54px;text-align:center}.score b{font-size:22px;display:block;line-height:1}
+.score i{display:block;height:4px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}
+.score i s{display:block;height:100%;background:var(--accent)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:13px;margin:8px 0}
+.why{font-size:14px;margin:6px 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{font-size:13px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--text)}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+details{margin-top:8px;font-size:13.5px}summary{cursor:pointer;color:var(--accent)}
+details dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:8px 0 0}
+details dt{color:var(--muted)}details dd{margin:0}
+.empty{text-align:center;color:var(--muted);padding:40px 10px;background:var(--card);border:1px dashed var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div><h1>UGC Job Watcher</h1><div class="sub" id="updated">Loading…</div></div>
+    <label class="sub">Daily report: <select id="reportSel"></select></label>
+  </div>
+
+  <div id="reportBox"></div>
+  <div class="cols" id="lists"></div>
+
+  <h2>Lahat ng opportunities</h2>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Hanapin (company, title, skill)…">
+    <select id="fStatus"><option value="active">Active (Verified + Needs Review)</option><option value="VERIFIED">Verified lang</option>
+      <option value="NEEDS REVIEW">Needs Review lang</option><option value="EXPIRED">Expired</option>
+      <option value="SUSPICIOUS">Suspicious</option><option value="all">Lahat</option></select>
+    <select id="fCat"><option value="">Lahat ng category</option></select>
+    <select id="fMode"><option value="">Remote / On-site</option><option>Remote</option><option>On-site</option><option>Hybrid</option></select>
+    <label>Min score <input type="range" id="fScore" min="0" max="90" step="10" value="0"> <span id="fScoreV">0</span></label>
+    <label><input type="checkbox" id="fDup"> Isama ang duplicates</label>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script>
+var CATS={A:"Paid UGC Project",B:"Monthly Contract",C:"Freelance UGC",D:"Full-time",E:"Part-time",F:"Product Video",G:"AI-assisted UGC",H:"E-commerce Ads",I:"Remote International",J:"Philippines-based"};
+var DB={opportunities:{}},REPORTS=[];
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function safeUrl(u){return /^https?:\/\//i.test(u||"")?esc(u):""}
+function cls(s){return s.replace(" ","-")}
+function fmtDate(d){return d||"—"}
+
+function load(){
+  Promise.all([
+    fetch("data/opportunities.json",{cache:"no-store"}).then(function(r){return r.json()}),
+    fetch("data/reports.json",{cache:"no-store"}).then(function(r){return r.json()})
+  ]).then(function(res){DB=res[0];REPORTS=res[1];init()}).catch(function(e){
+    $("updated").textContent="Hindi ma-load ang data. Buksan ito sa pamamagitan ng GitHub Pages (hindi file://).";
+  });
+}
+function init(){
+  $("updated").textContent=DB.updated?"Huling update: "+DB.updated.replace("T"," ").slice(0,16)+" (PH time)":"Wala pang run. Patakbuhin ang workflow sa GitHub Actions.";
+  var sel=$("reportSel");sel.innerHTML="";
+  REPORTS.forEach(function(r,i){var o=document.createElement("option");o.value=i;o.textContent=r.date;sel.appendChild(o)});
+  sel.onchange=renderReport;
+  var fc=$("fCat");Object.keys(CATS).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=k+" – "+CATS[k];fc.appendChild(o)});
+  ["q","fStatus","fCat","fMode","fScore","fDup"].forEach(function(id){$(id).oninput=function(){$("fScoreV").textContent=$("fScore").value;renderList()}});
+  renderReport();renderList();
+}
+function stat(n,l){return '<div class="stat"><b>'+n+'</b><span>'+l+'</span></div>'}
+function renderReport(){
+  var r=REPORTS[$("reportSel").value||0];
+  if(!r){$("reportBox").innerHTML='<div class="empty">Wala pang daily report.</div>';$("lists").innerHTML="";return}
+  var t=r.totals||{};
+  $("reportBox").innerHTML='<div class="stats">'+
+    stat(r.total_discovered,"Bagong na-discover")+stat(r.new_verified,"Bagong VERIFIED")+stat(r.new_needs_review,"Bagong Needs Review")+
+    stat(r.expired_or_suspicious,"Expired / Suspicious")+stat(t.VERIFIED||0,"Kabuuang Verified (active)")+stat(t["NEEDS REVIEW"]||0,"Kabuuang Needs Review")+'</div>'+
+    (r.message?'<div class="note">'+esc(r.message)+'</div>':"");
+  function mini(ids,extra){
+    if(!ids||!ids.length)return '<div class="sub">Wala.</div>';
+    return ids.map(function(id){var o=DB.opportunities[id];if(!o)return"";
+      return '<div class="mini"><a href="#c-'+id+'">'+esc(o.title)+' <em>· '+esc(o.company||"?")+'</em></a><em>'+(extra?extra(o):o.score)+'</em></div>'}).join("");
+  }
+  $("lists").innerHTML=
+    '<div class="panel"><h3>Top 10 (highest score)</h3>'+mini(r.top10)+'</div>'+
+    '<div class="panel"><h3>Highest-paying (stated pay)</h3>'+mini(r.highest_paying,function(o){return "~$"+o.monthly_usd_est+"/mo"})+'</div>'+
+    '<div class="panel"><h3>Bagong international clients</h3>'+mini(r.new_international)+'</div>';
+}
+function card(o){
+  var app=safeUrl(o.application_url),orig=safeUrl(o.url);
+  var cats=(o.categories||[]).map(function(c){return '<span class="badge tag">'+esc(CATS[c]||c)+'</span>'}).join("");
+  var notes=(o.verification_notes||[]).map(function(n){return "<li>"+esc(n)+"</li>"}).join("");
+  var hist=(o.history||[]).map(function(h){return esc(h.date)+": "+esc(h.status)}).join(" → ");
+  var apOk=o.application_link_ok===true?"Gumagana":o.application_link_ok===false?"Patay":"Hindi makumpirma";
+  return '<div class="card" id="c-'+esc(o.id)+'"><div class="top"><div>'+
+    '<span class="badge '+cls(o.status)+'">'+esc(o.status)+'</span>'+cats+
+    '<h3 class="title" style="margin-top:6px">'+esc(o.title)+'</h3><div class="co">'+esc(o.company||"Company not identified")+(o.industry?" · "+esc(o.industry):"")+'</div></div>'+
+    '<div class="score"><b>'+(o.score||0)+'</b><span class="sub">score</span><i><s style="width:'+(o.score||0)+'%"></s></i></div></div>'+
+    '<div class="meta"><span>📍 '+esc(o.location||"Location n/a")+' · '+esc(o.work_mode||"Unknown")+'</span><span>💰 '+esc(o.compensation||"Not disclosed")+'</span>'+
+    '<span>📅 Posted: '+fmtDate(o.date_posted)+'</span><span>⏳ Deadline: '+fmtDate(o.deadline)+'</span></div>'+
+    (o.summary?'<div class="why">'+esc(o.summary)+'</div>':"")+
+    (o.relevance_reason?'<div class="sub"><b>Bakit relevant:</b> '+esc(o.relevance_reason)+'</div>':"")+
+    '<div class="btns">'+(orig?'<a class="btn p" href="'+orig+'" target="_blank" rel="noopener noreferrer">Original posting ↗</a>':"")+
+    (app&&app!==orig?'<a class="btn" href="'+app+'" target="_blank" rel="noopener noreferrer">Application link ↗</a>':"")+'</div>'+
+    '<details><summary>Verification details</summary><dl>'+
+    '<dt>Content type</dt><dd>'+esc(o.content_type||"—")+'</dd>'+
+    '<dt>Skills</dt><dd>'+esc((o.skills||[]).join(", ")||"—")+'</dd>'+
+    '<dt>Source</dt><dd>'+esc(o.source||"—")+'</dd>'+
+    '<dt>Application link</dt><dd>'+apOk+'</dd>'+
+    '<dt>First seen</dt><dd>'+esc(o.first_seen)+' (last checked '+esc(o.last_checked)+')</dd>'+
+    '<dt>Status history</dt><dd>'+hist+'</dd>'+
+    (o.duplicate_of?'<dt>Duplicate of</dt><dd><a href="#c-'+esc(o.duplicate_of)+'">'+esc(o.duplicate_of)+'</a></dd>':"")+
+    (notes?'<dt>Notes</dt><dd><ul style="margin:0;padding-left:18px">'+notes+'</ul></dd>':"")+
+    '</dl></details></div>';
+}
+function renderList(){
+  var q=$("q").value.toLowerCase(),st=$("fStatus").value,cat=$("fCat").value,mode=$("fMode").value,min=+$("fScore").value,dup=$("fDup").checked;
+  var rows=Object.keys(DB.opportunities).map(function(k){return DB.opportunities[k]}).filter(function(o){
+    if(!dup&&o.duplicate_of)return false;
+    if(st==="active"?(o.status!=="VERIFIED"&&o.status!=="NEEDS REVIEW"):(st!=="all"&&o.status!==st))return false;
+    if(cat&&(o.categories||[]).indexOf(cat)<0)return false;
+    if(mode&&o.work_mode!==mode)return false;
+    if((o.score||0)<min)return false;
+    if(q&&(o.title+" "+o.company+" "+(o.skills||[]).join(" ")+" "+(o.summary||"")).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return (b.status==="VERIFIED")-(a.status==="VERIFIED")||(b.score||0)-(a.score||0)});
+  $("list").innerHTML=rows.length?rows.map(card).join(""):'<div class="empty">Walang tugma. Kapag zero ang resulta, ibig sabihin zero talaga — hindi kami gumagawa ng pekeng listings.</div>';
+}
+load();
+</script>
+</body>
+</html>

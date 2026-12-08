@@ -1,0 +1,38 @@
+{
+  "timezone": "Asia/Manila",
+  "model": "claude-sonnet-5-5",
+  "searches_per_query": 5,
+  "max_candidates_per_query": 8,
+  "max_verifications_per_run": 40,
+  "max_rechecks_per_run": 40,
+  "recheck_after_days": 2,
+  "max_age_days_for_verified": 45,
+  "archive_after_days": 30,
+  "creator_profile": "Solo creator in the Philippines using a smartphone, CapCut, and AI video/voice tools; can produce UGC-style product videos, reviews, demos, and short-form ads.",
+  "weights": {
+    "payment": 25,
+    "relevance": 20,
+    "credibility": 15,
+    "international": 10,
+    "remote": 10,
+    "project_quality": 8,
+    "ease": 6,
+    "tool_feasibility": 6
+  },
+  "queries": [
+    "Upwork job posts looking for UGC creators or product video creators",
+    "OnlineJobs.ph job posts for UGC video creator or e-commerce content creator",
+    "Indeed remote UGC content creator jobs",
+    "LinkedIn public job posts for UGC creator or short-form video creator at e-commerce brands",
+    "Freelancer.com projects for UGC video or product video creation",
+    "Fiverr or brand pages recruiting UGC creators",
+    "Reddit posts (r/forhire, r/HireaCreator, r/UGCcreators, r/DTC) from brands hiring UGC creators",
+    "X (Twitter) public posts from brands or agencies saying they are looking for UGC creators",
+    "Public Facebook posts or pages recruiting UGC creators or product video creators, including Philippines-based",
+    "TikTok or Instagram public business posts recruiting UGC creators",
+    "Brand websites with an open 'become a UGC creator' or creator application page",
+    "Marketing agency career pages hiring UGC creators, AI UGC video creators, or short-form video editors",
+    "Company career pages hiring TikTok content creators or social media content creators for e-commerce"
+  ],
+  "alert_feeds": []
+}

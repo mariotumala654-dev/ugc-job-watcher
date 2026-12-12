@@ -1,5 +1,25 @@
 [
  {
+  "date": "2026-12-12",
+  "generated_at": "2026-12-12T20:33:22+08:00",
+  "total_discovered": 0,
+  "duplicates_skipped": 0,
+  "new_verified": 0,
+  "new_needs_review": 0,
+  "expired_or_suspicious": 0,
+  "totals": {
+   "VERIFIED": 0,
+   "NEEDS REVIEW": 0,
+   "EXPIRED": 0,
+   "SUSPICIOUS": 0
+  },
+  "top10": [],
+  "new_international": [],
+  "highest_paying": [],
+  "new_ids": [],
+  "message": "Walang bagong genuine na opportunity ngayong araw (0 discovered)."
+ },
+ {
   "date": "2026-12-11",
   "generated_at": "2026-12-11T20:16:01+08:00",
   "total_discovered": 0,
